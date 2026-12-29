@@ -19,18 +19,6 @@ jobs:
       - name: Baixar projeto
         uses: actions/checkout@v4
 
-      - name: Descompactar projeto
-        run: |
-          mkdir -p projeto
-          for ZIP_FILE in *.zip; do
-            if [ -f "$ZIP_FILE" ]; then
-              echo "Descompactando $ZIP_FILE"
-              unzip -q -o "$ZIP_FILE" -d projeto
-            fi
-          done
-          echo "Arquivos encontrados:"
-          find . -maxdepth 4 -type f | head -n 100
-
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
@@ -44,25 +32,30 @@ jobs:
 
       - name: Instalar Android 35
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Descompactar e localizar projeto
+        run: |
+          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ] && [ ! -f build.gradle ] && [ ! -f build.gradle.kts ]; then
+            for zip in *.zip; do
+              [ -f "$zip" ] || continue
+              echo "Descompactando $zip"
+              unzip -o "$zip" -d projeto-extraido
+            done
+          fi
+          ROOT="$(find . -maxdepth 4 \( -name settings.gradle -o -name settings.gradle.kts -o -name build.gradle -o -name build.gradle.kts \) | head -n 1)"
+          if [ -z "$ROOT" ]; then echo "Projeto Gradle nao encontrado"; find . -maxdepth 3 -type f; exit 1; fi
+          DIR="$(dirname "$ROOT")"
+          echo "Projeto em: $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
 
       - name: Compilar APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          SETTINGS_FILE=$(find . -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -not -path "*/build/*" | sort | head -n 1)
-          if [ -z "$SETTINGS_FILE" ]; then
-            SETTINGS_FILE=$(find . -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -not -path "*/build/*" | sort | head -n 1)
-          fi
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "Nenhum projeto Gradle encontrado (settings.gradle/build.gradle)."
-            find . -maxdepth 5 -type f | head -n 200
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
-          echo "Pasta do projeto Gradle: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-          if [ -f "./gradlew" ]; then
+          if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug --stacktrace
           else
