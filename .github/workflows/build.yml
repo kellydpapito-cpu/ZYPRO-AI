@@ -57,7 +57,11 @@ jobs:
         run: |
           find . \( -name "build.gradle" -o -name "build.gradle.kts" \) -not -path "*/build/*" | while read -r file; do
             echo "Corrigindo $file"
-            perl -0777 -i -pe "s/sourceCompatibility\s*=?\s*JavaVersion\.VERSION_1_8/sourceCompatibility = JavaVersion.VERSION_17/g; s/targetCompatibility\s*=?\s*JavaVersion\.VERSION_1_8/targetCompatibility = JavaVersion.VERSION_17/g; s/sourceCompatibility\s*=?\s*['\"]1\.8['\"]/sourceCompatibility = JavaVersion.VERSION_17/g; s/targetCompatibility\s*=?\s*['\"]1\.8['\"]/targetCompatibility = JavaVersion.VERSION_17/g; s/jvmTarget\s*=\s*['\"]1\.8['\"]/jvmTarget = '17'/g; s/jvmTarget\.set\(JvmTarget\.JVM_1_8\)/jvmTarget.set(JvmTarget.JVM_17)/g" "$file"
+            perl -0777 -i -pe "s/sourceCompatibility\s*=?\s*JavaVersion\.VERSION_1_8/sourceCompatibility = JavaVersion.VERSION_17/g; s/targetCompatibility\s*=?\s*JavaVersion\.VERSION_1_8/targetCompatibility = JavaVersion.VERSION_17/g; s/jvmTarget\s*=\s*['\"]1\.8['\"]/jvmTarget = '17'/g; s/jvmTarget\.set\(JvmTarget\.JVM_1_8\)/jvmTarget.set(JvmTarget.JVM_17)/g" "$file"
+            if grep -q "android" "$file" && ! grep -q "sourceCompatibility" "$file"; then
+              echo "Adicionando compileOptions 17 em $file"
+              printf '\nandroid {\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = "17"\n    }\n}\n' >> "$file"
+            fi
             grep -nE "sourceCompatibility|targetCompatibility|jvmTarget" "$file" || true
           done
 
