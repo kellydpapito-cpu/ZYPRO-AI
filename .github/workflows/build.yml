@@ -52,6 +52,15 @@ jobs:
           echo "Projeto em: $DIR"
           echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
 
+      - name: Corrigir JVM target
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          find . \( -name "build.gradle" -o -name "build.gradle.kts" \) -not -path "*/build/*" | while read -r file; do
+            echo "Corrigindo $file"
+            perl -0777 -i -pe "s/sourceCompatibility\s*=?\s*JavaVersion\.VERSION_1_8/sourceCompatibility = JavaVersion.VERSION_17/g; s/targetCompatibility\s*=?\s*JavaVersion\.VERSION_1_8/targetCompatibility = JavaVersion.VERSION_17/g; s/sourceCompatibility\s*=?\s*['\"]1\.8['\"]/sourceCompatibility = JavaVersion.VERSION_17/g; s/targetCompatibility\s*=?\s*['\"]1\.8['\"]/targetCompatibility = JavaVersion.VERSION_17/g; s/jvmTarget\s*=\s*['\"]1\.8['\"]/jvmTarget = '17'/g; s/jvmTarget\.set\(JvmTarget\.JVM_1_8\)/jvmTarget.set(JvmTarget.JVM_17)/g" "$file"
+            grep -nE "sourceCompatibility|targetCompatibility|jvmTarget" "$file" || true
+          done
+
       - name: Compilar APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
