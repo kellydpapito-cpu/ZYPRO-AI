@@ -21,10 +21,13 @@ jobs:
 
       - name: Descompactar projeto
         run: |
-          if [ -f "ZYPRO-AI.zip" ]; then
-            mkdir -p projeto
-            unzip -q -o ZYPRO-AI.zip -d projeto
-          fi
+          mkdir -p projeto
+          for ZIP_FILE in *.zip; do
+            if [ -f "$ZIP_FILE" ]; then
+              echo "Descompactando $ZIP_FILE"
+              unzip -q -o "$ZIP_FILE" -d projeto
+            fi
+          done
           echo "Arquivos encontrados:"
           find . -maxdepth 4 -type f | head -n 100
 
